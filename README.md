@@ -134,4 +134,36 @@ Run all experiments:
 .\scripts\run_all_experiments.ps1
 ```
 
-The result table is written to `results/metrics.csv`.
+The sampled result table is written to `results/metrics.csv`.
+
+## Top-K Evaluation Strategy
+
+Top-K metrics support two candidate-set strategies through the `evaluation`
+section of each config:
+
+- `strategy: fixed_negative_sampling` with integer `num_negative`: sample a
+  fixed number of non-interacted negative items for each test user.
+- `strategy: all_candidate` with `num_negative: all`: rank the positive test
+  items against all unobserved items for the same user.
+
+Fixed negative sampling uses `negative_seed + user_idx`, so the sampled
+candidate set is reproducible and shared by all models using the same config.
+If the requested negative count is larger than the available negatives, all
+available negatives are used.
+
+For the current small dataset, run all-candidate experiments with:
+
+```powershell
+.\scripts\run_all_candidate_experiments.ps1
+```
+
+These results are written to `results/metrics_all_candidate.csv`. The sampled
+table remains in `results/metrics.csv`. Do not compare absolute Top-K values
+across these two tables; compare MF, MF+LDA, and MF+BTM only within the same
+candidate strategy.
+
+For larger datasets, use the templates under `configs/large_sampled/` and write
+results to `results/metrics_large_sampled.csv`. The default large-data template
+uses `num_negative: 99` and `negative_seed: 42`; if the item universe is still
+computationally affordable, all-candidate evaluation can be reported as a
+robustness check.

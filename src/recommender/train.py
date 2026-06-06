@@ -14,6 +14,21 @@ from src.recommender.mf_als import MFALS, MFALSConfig, MFTopicRegALS
 from src.utils.config import load_config
 
 
+def normalize_metric_key_value(value) -> str:
+    if pd.isna(value):
+        return ""
+    text = str(value).strip()
+    if text.lower() == "all":
+        return "all"
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    if number.is_integer():
+        return str(int(number))
+    return str(number)
+
+
 def build_model(config: dict, item_topics: np.ndarray | None = None):
     training = config.get("training", {})
     regularization = config.get("regularization", {})
@@ -46,6 +61,8 @@ def evaluate_model(model, train: pd.DataFrame, test: pd.DataFrame, num_items: in
             num_items=num_items,
             k=int(eval_config.get("top_k", 10)),
             num_negative=eval_config.get("num_negative", 20),
+            negative_seed=int(eval_config.get("negative_seed", 42)),
+            strategy=eval_config.get("strategy"),
             positive_threshold=float(eval_config.get("positive_threshold", 4.0)),
         )
     )
@@ -58,9 +75,23 @@ def upsert_metrics(output_path: str | Path, row: dict) -> None:
     new_row = pd.DataFrame([row])
     if path.exists():
         existing = pd.read_csv(path)
-        mask = (existing["model"] == row["model"]) & (existing["topic_model"].fillna("") == row["topic_model"])
+        for column in ["model", "topic_model", "candidate_strategy", "num_negative"]:
+            if column not in existing.columns:
+                existing[column] = ""
+        same_model = existing["model"].astype(str) == str(row["model"])
+        same_topic = existing["topic_model"].fillna("").astype(str) == str(row["topic_model"])
+        same_strategy = existing["candidate_strategy"].fillna("").astype(str) == str(row.get("candidate_strategy", ""))
+        existing_negative = existing["num_negative"].map(normalize_metric_key_value)
+        row_negative = normalize_metric_key_value(row.get("num_negative", ""))
+        same_negative = existing_negative == row_negative
+        legacy_without_strategy = existing["candidate_strategy"].fillna("").astype(str) == ""
+        mask = same_model & same_topic & ((same_strategy & same_negative) | legacy_without_strategy)
         existing = existing[~mask]
         new_row = pd.concat([existing, new_row], ignore_index=True)
+    if "num_negative" in new_row.columns:
+        new_row["num_negative"] = new_row["num_negative"].map(normalize_metric_key_value)
+    if "negative_seed" in new_row.columns:
+        new_row["negative_seed"] = new_row["negative_seed"].map(normalize_metric_key_value)
     new_row.to_csv(path, index=False)
 
 

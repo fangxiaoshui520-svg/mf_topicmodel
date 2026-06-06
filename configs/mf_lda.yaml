@@ -19,7 +19,9 @@ regularization:
   lambda_topic: 0.05
 evaluation:
   top_k: 10
+  strategy: fixed_negative_sampling
   num_negative: 20
+  negative_seed: 42
   positive_threshold: 4.0
 text_policy:
   topic_input: comment_level_reviews
