@@ -1,0 +1,10 @@
+{
+  "raw_rows_with_text": 5269,
+  "filtered_rows": 5084,
+  "num_users": 961,
+  "num_items": 49,
+  "min_user_interactions": 5,
+  "min_item_interactions": 5,
+  "text_policy": "comment_level_no_item_text_aggregation",
+  "item_theta_policy": "mean_of_comment_topic_probabilities"
+}

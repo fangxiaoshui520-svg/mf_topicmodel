@@ -1,0 +1,26 @@
+model: MF_TOPIC_REG
+topic_model: LDA
+dataset:
+  train_path: data/processed/train.csv
+  valid_path: data/processed/valid_warm.csv
+  test_path: data/processed/test_warm.csv
+  topic_path: data/topic_features/lda_item_topic.npy
+  comment_topic_path: data/topic_features/lda_comment_topic.csv
+training:
+  latent_dim: 20
+  num_topics: 20
+  epochs: 30
+  early_stop: 10
+  seed: 42
+regularization:
+  lambda_p: 0.01
+  lambda_q: 0.01
+  lambda_b: 0.01
+  lambda_topic: 0.05
+evaluation:
+  top_k: 10
+  num_negative: 20
+  positive_threshold: 4.0
+text_policy:
+  topic_input: comment_level_reviews
+  item_theta: mean_comment_topic_probabilities

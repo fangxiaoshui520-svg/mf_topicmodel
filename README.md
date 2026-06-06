@@ -1,0 +1,137 @@
+# Topic Regularized Recommender
+
+This project compares MF, MF+LDA, and MF+BTM recommendation models on Amazon
+review data.
+
+## Data Policy
+
+Raw comments are prepared at comment level. The pipeline does not concatenate
+all comments from one item into a single item document. Topic models should read
+`data/processed/reviews.csv`, where each row is one review.
+
+For MF topic regularization, item-level `theta_i` is built after topic modeling
+by averaging comment topic probabilities for the same `item_idx`.
+
+Topic models are trained only on reviews whose `review_id` appears in
+`data/processed/train.csv`. This avoids leaking validation or test review text
+into the recommendation model.
+
+## Prepared Files
+
+- `data/processed/ratings.csv`: interaction table for recommendation.
+- `data/processed/reviews.csv`: comment-level text table for LDA and BTM.
+- `data/processed/train.csv`, `valid.csv`, `test.csv`: user-time splits.
+- `data/processed/valid_warm.csv`, `test_warm.csv`: warm-start evaluation splits.
+- `data/processed/item_topic_index.csv`: item indices and comment counts.
+- `data/processed/user_mapping.csv`, `item_mapping.csv`: ID mappings.
+
+## Run Data Preparation
+
+```powershell
+Copy-Item ..\All_Beauty_5.json data\raw\reviews.json
+.\scripts\run_preprocess.ps1
+```
+
+The default preprocessing applies iterative 5-core filtering after dropping
+empty comment text.
+
+## Topic Models
+
+LDA uses `tomotopy`. BTM uses the `bitermplus.BTMClassifier`
+sklearn-compatible API. The project does not use sklearn's LDA as the BTM
+implementation, and it does not include a hand-written collapsed Gibbs LDA or
+BTM fallback. If these dependencies are missing, install them first:
+
+```powershell
+python -m pip install tomotopy bitermplus
+```
+
+On Windows with Python 3.12, `bitermplus` may require Microsoft C++ Build
+Tools if no compatible wheel is available. In that case, install the build
+tools or provide a compatible wheel. The BTM module requires
+`bitermplus.BTMClassifier`; it intentionally rejects older/traditional
+`bitermplus` APIs.
+
+### Colab BTM Workflow
+
+If local `bitermplus` installation fails because Windows has no C++ Build Tools
+or compatible wheel, generate the BTM topic artifacts in Colab and bring them
+back to this project.
+
+Prepare files for upload:
+
+```powershell
+.\scripts\prepare_colab_btm_upload.ps1
+```
+
+This creates:
+
+- `colab_upload/reviews.csv`
+- `colab_upload/train.csv`
+- `colab_upload/item_mapping.csv`
+- `colab_btm_input.zip`
+
+Open `notebooks/colab_btm_generator.ipynb` in Google Colab, upload the three CSV
+files, run all cells, and download:
+
+- `btm_comment_topic.csv`
+- `btm_item_topic.npy`
+- `btm_topic_words.json`
+
+Place those files in:
+
+```text
+data/topic_features/
+```
+
+Validate the returned files and run MF+BTM:
+
+```powershell
+.\scripts\run_mf_btm.ps1
+```
+
+The validator checks that BTM comment topics contain exactly the train
+`review_id` values, that `btm_item_topic.npy` has shape `(num_items,
+num_topics)`, and that all topic probability rows sum to 1.
+
+Run comment-level topic modeling:
+
+```powershell
+.\scripts\run_topics.ps1 -NumTopics 20 -Iterations 200
+```
+
+Outputs:
+
+- `data/topic_features/lda_comment_topic.csv`
+- `data/topic_features/btm_comment_topic.csv`
+- `data/topic_features/lda_item_topic.npy`
+- `data/topic_features/btm_item_topic.npy`
+- `data/topic_features/lda_topic_words.json`
+- `data/topic_features/btm_topic_words.json`
+
+## ALS / Ridge MF
+
+The recommender uses ALS / Ridge subproblem solving as the main training method,
+not per-sample SGD. The prediction function is:
+
+```text
+r_hat_ui = mu + b_u + b_i + p_u^T q_i
+```
+
+For MF + Topic Regularization, the item-vector update is:
+
+```text
+q_i = solve(P_i^T P_i + (lambda_q + lambda_topic) I,
+            P_i^T y_i + lambda_topic * theta_i)
+```
+
+This directly treats the item topic vector `theta_i` as a semantic prior for
+the item latent vector `q_i`.
+
+Run all experiments:
+
+```powershell
+.\scripts\run_all_experiments.ps1
+```
+
+The result table is written to `results/metrics.csv`.

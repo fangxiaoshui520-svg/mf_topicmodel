@@ -1,0 +1,10 @@
+{
+  "train_rows": 3158,
+  "valid_rows": 961,
+  "test_rows": 965,
+  "split_policy": "user_time_order_leave_one_out_for_users_with_10_or_fewer_interactions",
+  "valid_warm_rows": 961,
+  "test_warm_rows": 828,
+  "valid_cold_rows_removed": 0,
+  "test_cold_rows_removed": 137
+}
