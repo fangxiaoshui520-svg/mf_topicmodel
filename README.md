@@ -216,3 +216,48 @@ BTM grid jobs require `bitermplus.BTMClassifier`. On Windows Python 3.12,
 case, use the Colab BTM workflow and generate one artifact set for each row in
 `results/topic_jobs.csv` where `topic_model = BTM`; the expected filenames are
 listed in that CSV.
+
+## Topic Quality and Explanation Experiments
+
+Topic quality is evaluated from the train-review corpus only. This keeps the
+topic interpretability analysis aligned with topic-model training and avoids
+validation/test text leakage. The automatic metrics are:
+
+- UMass coherence: internal word co-occurrence coherence over train reviews.
+- Topic diversity / unique top-word ratio: the proportion of non-repeated top
+  words across topics.
+- Mean pairwise Jaccard: overlap between topic top-word sets.
+- Empty or duplicate topic count: topics with no words or repeated top-word
+  sets.
+
+Run topic quality evaluation:
+
+```powershell
+python -m src.analysis.topic_quality --topic-dir data/topic_features/grid --output results/topic_quality.csv
+```
+
+This writes `results/topic_quality.csv` and
+`results/topic_quality_summary.csv`.
+
+Generate topic-based recommendation explanations:
+
+```powershell
+python -m src.analysis.topic_explanations --config configs/all_candidate/mf_lda_all.yaml --output results/topic_explanations_lda.csv --top-users 10 --top-items 5
+python -m src.analysis.topic_explanations --config configs/all_candidate/mf_btm_all.yaml --output results/topic_explanations_btm.csv --top-users 10 --top-items 5
+```
+
+The CSV files contain hit-positive recommendation examples with user topic
+profiles, item topic profiles, shared topic words, predicted scores, and a
+Chinese explanation sentence. The Markdown file
+`results/topic_explanation_cases.md` stores representative qualitative cases,
+including one low-similarity or missed case when available. These explanations
+are semantic transparency evidence, not causal proof of user satisfaction.
+
+Link topic quality to downstream recommendation performance:
+
+```powershell
+python -m src.analysis.topic_quality_recommendation_link --quality results/topic_quality_summary.csv --recommendation results/sensitivity_summary.csv --output results/topic_quality_recommendation_link.csv
+```
+
+For the thesis, report LDA vs BTM coherence/diversity by `K`, the best
+recommendation result per `topic_model + K`, and selected explanation cases.
