@@ -1,0 +1,27 @@
+model: MF
+experiment:
+  id: mf_baseline_mf_k5_seed2024
+  type: mf_baseline
+  k: 5
+  seed: 2024
+dataset:
+  train_path: data/processed/train.csv
+  valid_path: data/processed/valid_warm.csv
+  test_path: data/processed/test_warm.csv
+training:
+  latent_dim: 5
+  num_topics: 5
+  epochs: 30
+  early_stop: 10
+  seed: 2024
+regularization:
+  lambda_p: 0.01
+  lambda_q: 0.01
+  lambda_b: 0.01
+  lambda_topic: 0.0
+evaluation:
+  top_k: 10
+  strategy: all_candidate
+  num_negative: all
+  negative_seed: 2024
+  positive_threshold: 4.0

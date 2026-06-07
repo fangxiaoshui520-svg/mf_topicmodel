@@ -1,0 +1,29 @@
+model: MF_TOPIC_REG
+topic_model: BTM
+experiment:
+  id: sensitivity_btm_k10_lam0p001_seed42
+  type: sensitivity
+  k: 10
+  seed: 42
+dataset:
+  train_path: data/processed/train.csv
+  valid_path: data/processed/valid_warm.csv
+  test_path: data/processed/test_warm.csv
+  topic_path: data/topic_features/grid/btm_k10_seed42_item_topic.npy
+training:
+  latent_dim: 10
+  num_topics: 10
+  epochs: 30
+  early_stop: 10
+  seed: 42
+regularization:
+  lambda_p: 0.01
+  lambda_q: 0.01
+  lambda_b: 0.01
+  lambda_topic: 0.001
+evaluation:
+  top_k: 10
+  strategy: all_candidate
+  num_negative: all
+  negative_seed: 42
+  positive_threshold: 4.0

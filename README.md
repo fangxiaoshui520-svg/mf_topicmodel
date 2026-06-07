@@ -167,3 +167,52 @@ results to `results/metrics_large_sampled.csv`. The default large-data template
 uses `num_negative: 99` and `negative_seed: 42`; if the item universe is still
 computationally affordable, all-candidate evaluation can be reported as a
 robustness check.
+
+## Ablation, Sensitivity, and Stability Experiments
+
+Generate the full experiment grid:
+
+```powershell
+python scripts\generate_experiment_grid.py --root .
+```
+
+This writes:
+
+- `results/experiment_manifest.csv`: 144 recommender experiment rows.
+- `results/topic_jobs.csv`: 24 unique topic-model jobs.
+- `configs/generated/`: one config file for each recommender run.
+
+The grid covers:
+
+- Ablation: `lambda_topic` in `{0, 0.05}` with `K = 20`.
+- Sensitivity: `K` in `{5, 10, 15, 20}` and `lambda_topic` in
+  `{0.001, 0.01, 0.05, 0.1, 0.5}`.
+- Stability: `seed` in `{42, 2024, 2026}` with mean/std aggregation.
+
+Run LDA topic jobs:
+
+```powershell
+python scripts\run_topic_jobs.py --jobs results\topic_jobs.csv --topic-model LDA --iterations 200
+```
+
+Run completed recommender grids:
+
+```powershell
+python scripts\run_experiment_manifest.py --manifest results\experiment_manifest.csv --experiment-type mf_baseline
+python scripts\run_experiment_manifest.py --manifest results\experiment_manifest.csv --experiment-type ablation --topic-model LDA
+python scripts\run_experiment_manifest.py --manifest results\experiment_manifest.csv --experiment-type sensitivity --topic-model LDA
+```
+
+Summarize mean/std across seeds:
+
+```powershell
+python -m src.analysis.summarize_experiments --input results\mf_baseline_raw.csv --output results\mf_baseline_summary.csv
+python -m src.analysis.summarize_experiments --input results\ablation_raw.csv --output results\ablation_summary.csv
+python -m src.analysis.summarize_experiments --input results\sensitivity_raw.csv --output results\sensitivity_summary.csv
+```
+
+BTM grid jobs require `bitermplus.BTMClassifier`. On Windows Python 3.12,
+`bitermplus` may fail to install without Microsoft C++ Build Tools. In that
+case, use the Colab BTM workflow and generate one artifact set for each row in
+`results/topic_jobs.csv` where `topic_model = BTM`; the expected filenames are
+listed in that CSV.

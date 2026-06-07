@@ -1,0 +1,29 @@
+model: MF_TOPIC_REG
+topic_model: LDA
+experiment:
+  id: sensitivity_lda_k15_lam0p001_seed2024
+  type: sensitivity
+  k: 15
+  seed: 2024
+dataset:
+  train_path: data/processed/train.csv
+  valid_path: data/processed/valid_warm.csv
+  test_path: data/processed/test_warm.csv
+  topic_path: data/topic_features/grid/lda_k15_seed2024_item_topic.npy
+training:
+  latent_dim: 15
+  num_topics: 15
+  epochs: 30
+  early_stop: 10
+  seed: 2024
+regularization:
+  lambda_p: 0.01
+  lambda_q: 0.01
+  lambda_b: 0.01
+  lambda_topic: 0.001
+evaluation:
+  top_k: 10
+  strategy: all_candidate
+  num_negative: all
+  negative_seed: 2024
+  positive_threshold: 4.0

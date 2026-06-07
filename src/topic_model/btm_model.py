@@ -59,6 +59,7 @@ def run_btm(
     train_path: str | Path,
     item_mapping_path: str | Path,
     output_dir: str | Path,
+    output_prefix: str = "btm",
     num_topics: int = 20,
     iterations: int = 200,
     seed: int = 42,
@@ -76,7 +77,7 @@ def run_btm(
     )
     return write_topic_outputs(
         output_dir=output_dir,
-        prefix="btm",
+        prefix=output_prefix,
         train_reviews=train_reviews,
         topic_matrix=topic_matrix,
         topic_words=topic_words,
@@ -92,6 +93,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--train-path", default="data/processed/train.csv")
     parser.add_argument("--item-mapping-path", default="data/processed/item_mapping.csv")
     parser.add_argument("--output-dir", default="data/topic_features")
+    parser.add_argument("--output-prefix", default="btm")
     parser.add_argument("--num-topics", type=int, default=20)
     parser.add_argument("--iterations", type=int, default=200)
     parser.add_argument("--seed", type=int, default=42)
@@ -105,6 +107,7 @@ def main() -> None:
         train_path=args.train_path,
         item_mapping_path=args.item_mapping_path,
         output_dir=args.output_dir,
+        output_prefix=args.output_prefix,
         num_topics=args.num_topics,
         iterations=args.iterations,
         seed=args.seed,

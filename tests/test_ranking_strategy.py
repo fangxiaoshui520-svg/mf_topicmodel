@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.evaluation.ranking_metrics import build_candidate_items, evaluate_topk
-from src.recommender.train import upsert_metrics
+from src.recommender.train import build_result_row, upsert_metrics
 
 
 class ConstantModel:
@@ -134,6 +134,54 @@ class RankingStrategyTests(unittest.TestCase):
 
         self.assertEqual(len(saved), 1)
         self.assertEqual(saved.loc[0, "RMSE"], 0.9)
+
+    def test_result_row_includes_experiment_metadata(self):
+        config = {
+            "model": "MF_TOPIC_REG",
+            "topic_model": "LDA",
+            "experiment": {
+                "id": "ablation_lda_k20_lam0p05_seed42",
+                "type": "ablation",
+            },
+            "dataset": {"topic_path": "data/topic_features/grid/lda_k20_seed42_item_topic.npy"},
+            "training": {"latent_dim": 20, "num_topics": 20, "seed": 42},
+            "regularization": {"lambda_topic": 0.05},
+        }
+
+        row = build_result_row(config, {"RMSE": 0.5})
+
+        self.assertEqual(row["experiment_id"], "ablation_lda_k20_lam0p05_seed42")
+        self.assertEqual(row["experiment_type"], "ablation")
+        self.assertEqual(row["seed"], 42)
+        self.assertEqual(row["K"], 20)
+        self.assertEqual(row["topic_path"], "data/topic_features/grid/lda_k20_seed42_item_topic.npy")
+
+    def test_upsert_metrics_keeps_rows_for_different_seeds_and_lambdas(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            output_path = Path(tmp_dir) / "metrics.csv"
+            base_row = {
+                "experiment_id": "sensitivity_lda_k20_lam0p01_seed42",
+                "experiment_type": "sensitivity",
+                "model": "MF_TOPIC_REG",
+                "topic_model": "LDA",
+                "K": 20,
+                "latent_dim": 20,
+                "seed": 42,
+                "lambda_topic": 0.01,
+                "candidate_strategy": "all_candidate",
+                "num_negative": "all",
+                "negative_seed": 42,
+                "RMSE": 1.0,
+            }
+            seed_row = {**base_row, "experiment_id": "sensitivity_lda_k20_lam0p01_seed2024", "seed": 2024}
+            lambda_row = {**base_row, "experiment_id": "sensitivity_lda_k20_lam0p05_seed42", "lambda_topic": 0.05}
+
+            upsert_metrics(output_path, base_row)
+            upsert_metrics(output_path, seed_row)
+            upsert_metrics(output_path, lambda_row)
+            saved = pd.read_csv(output_path)
+
+        self.assertEqual(len(saved), 3)
 
 
 if __name__ == "__main__":

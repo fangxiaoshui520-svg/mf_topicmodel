@@ -29,6 +29,10 @@ def normalize_metric_key_value(value) -> str:
     return str(number)
 
 
+def metric_key_series(series: pd.Series) -> pd.Series:
+    return series.map(normalize_metric_key_value)
+
+
 def build_model(config: dict, item_topics: np.ndarray | None = None):
     training = config.get("training", {})
     regularization = config.get("regularization", {})
@@ -69,23 +73,77 @@ def evaluate_model(model, train: pd.DataFrame, test: pd.DataFrame, num_items: in
     return result
 
 
+def build_result_row(config: dict, metrics: dict) -> dict:
+    training = config.get("training", {})
+    regularization = config.get("regularization", {})
+    experiment = config.get("experiment", {})
+    dataset = config.get("dataset", {})
+    num_topics = int(training.get("num_topics", training.get("latent_dim", 0)))
+    latent_dim = int(training.get("latent_dim", num_topics))
+    row = {
+        "experiment_id": str(experiment.get("id", "")),
+        "experiment_type": str(experiment.get("type", "")),
+        "model": config.get("model", "MF"),
+        "topic_model": str(config.get("topic_model", "")),
+        "K": int(experiment.get("k", num_topics)),
+        "num_topics": num_topics,
+        "latent_dim": latent_dim,
+        "seed": int(training.get("seed", experiment.get("seed", 42))),
+        "lambda_topic": float(regularization.get("lambda_topic", 0.0)),
+        "topic_path": str(dataset.get("topic_path", "")),
+        **metrics,
+    }
+    return row
+
+
 def upsert_metrics(output_path: str | Path, row: dict) -> None:
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     new_row = pd.DataFrame([row])
     if path.exists():
         existing = pd.read_csv(path)
-        for column in ["model", "topic_model", "candidate_strategy", "num_negative"]:
+        for column in [
+            "experiment_id",
+            "model",
+            "topic_model",
+            "K",
+            "latent_dim",
+            "seed",
+            "lambda_topic",
+            "candidate_strategy",
+            "num_negative",
+        ]:
             if column not in existing.columns:
                 existing[column] = ""
-        same_model = existing["model"].astype(str) == str(row["model"])
-        same_topic = existing["topic_model"].fillna("").astype(str) == str(row["topic_model"])
-        same_strategy = existing["candidate_strategy"].fillna("").astype(str) == str(row.get("candidate_strategy", ""))
-        existing_negative = existing["num_negative"].map(normalize_metric_key_value)
-        row_negative = normalize_metric_key_value(row.get("num_negative", ""))
-        same_negative = existing_negative == row_negative
-        legacy_without_strategy = existing["candidate_strategy"].fillna("").astype(str) == ""
-        mask = same_model & same_topic & ((same_strategy & same_negative) | legacy_without_strategy)
+        if row.get("experiment_id"):
+            mask = existing["experiment_id"].fillna("").astype(str) == str(row["experiment_id"])
+        else:
+            same_model = existing["model"].astype(str) == str(row["model"])
+            same_topic = existing["topic_model"].fillna("").astype(str) == str(row["topic_model"])
+            same_k = metric_key_series(existing["K"]) == normalize_metric_key_value(row.get("K", ""))
+            same_latent_dim = metric_key_series(existing["latent_dim"]) == normalize_metric_key_value(
+                row.get("latent_dim", "")
+            )
+            same_seed = metric_key_series(existing["seed"]) == normalize_metric_key_value(row.get("seed", ""))
+            same_lambda = metric_key_series(existing["lambda_topic"]) == normalize_metric_key_value(
+                row.get("lambda_topic", "")
+            )
+            same_strategy = existing["candidate_strategy"].fillna("").astype(str) == str(
+                row.get("candidate_strategy", "")
+            )
+            existing_negative = existing["num_negative"].map(normalize_metric_key_value)
+            row_negative = normalize_metric_key_value(row.get("num_negative", ""))
+            same_negative = existing_negative == row_negative
+            legacy_without_strategy = existing["candidate_strategy"].fillna("").astype(str) == ""
+            mask = (
+                same_model
+                & same_topic
+                & same_k
+                & same_latent_dim
+                & same_seed
+                & same_lambda
+                & ((same_strategy & same_negative) | legacy_without_strategy)
+            )
         existing = existing[~mask]
         new_row = pd.concat([existing, new_row], ignore_index=True)
     if "num_negative" in new_row.columns:
@@ -112,16 +170,7 @@ def run_training(config_path: str | Path, output_path: str | Path = "results/met
     model = build_model(config, item_topics=item_topics)
     model.fit(train, num_users=num_users, num_items=num_items)
     metrics = evaluate_model(model, train, test, num_items, config)
-    training = config.get("training", {})
-    regularization = config.get("regularization", {})
-    row = {
-        "model": config.get("model", "MF"),
-        "topic_model": str(config.get("topic_model", "")),
-        "num_topics": int(training.get("num_topics", training.get("latent_dim", 0))),
-        "latent_dim": int(training.get("latent_dim", 0)),
-        "lambda_topic": float(regularization.get("lambda_topic", 0.0)),
-        **metrics,
-    }
+    row = build_result_row(config, metrics)
     upsert_metrics(output_path, row)
     return row
 
